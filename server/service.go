@@ -148,7 +148,7 @@ type Service struct {
 	closeOnce   sync.Once
 }
 
-func NewService(cfg *v1.ServerConfig) (*Service, error) {
+func NewService(ctx context.Context, cfg *v1.ServerConfig) (*Service, error) {
 	tlsConfig, err := transport.NewServerTLSConfig(
 		cfg.Transport.TLS.CertFile,
 		cfg.Transport.TLS.KeyFile,
@@ -176,7 +176,7 @@ func NewService(cfg *v1.ServerConfig) (*Service, error) {
 		auth:              authRuntime,
 		tlsConfig:         tlsConfig,
 		cfg:               cfg,
-		ctx:               context.Background(),
+		ctx:               ctx,
 	}
 	initialized := false
 	defer func() {
@@ -802,8 +802,8 @@ func (svr *Service) HandleListener(l net.Listener, internal bool) {
 			return
 		}
 		// inject xlog object into net.Conn context
-		xl := xlog.New()
-		ctx := context.Background()
+		xl := xlog.FromContextSafe(svr.ctx)
+		ctx := svr.ctx
 
 		c = netpkg.NewContextConn(xlog.NewContext(ctx, xl), c)
 
@@ -863,7 +863,7 @@ func (svr *Service) HandleListener(l net.Listener, internal bool) {
 func (svr *Service) HandleQUICListener(l *quic.Listener) {
 	// Listen for incoming connections from client.
 	for {
-		c, err := l.Accept(context.Background())
+		c, err := l.Accept(svr.ctx)
 		if err != nil {
 			xlog.FromContextSafe(svr.ctx).Warnf("quic listener for incoming connections from client closed")
 			return
@@ -874,7 +874,7 @@ func (svr *Service) HandleQUICListener(l *quic.Listener) {
 				_ = frpConn.CloseWithError(0, "")
 			})
 			for {
-				stream, err := frpConn.AcceptStream(context.Background())
+				stream, err := frpConn.AcceptStream(ctx)
 				if err != nil {
 					xlog.FromContextSafe(ctx).Debugf("accept new quic mux stream error: %v", err)
 					gate.close()
@@ -888,7 +888,7 @@ func (svr *Service) HandleQUICListener(l *quic.Listener) {
 				// session is passed to handleConnection.
 				go svr.handleConnection(ctx, netpkg.QuicStreamToNetConn(stream, frpConn), false, nil, gate)
 			}
-		}(context.Background(), c)
+		}(svr.ctx, c)
 	}
 }
 

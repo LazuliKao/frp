@@ -194,7 +194,7 @@ func startServiceWithAggregator(
 		log.Infof("start frpc service for config file [%s] with aggregated configuration", cfgFile)
 		defer log.Infof("frpc service for config file [%s] stopped", cfgFile)
 	}
-	svr, err := client.NewService(client.ServiceOptions{
+	svr, err := client.NewService(context.Background(), client.ServiceOptions{
 		Common:                 cfg,
 		ConfigSourceAggregator: aggregator,
 		UnsafeFeatures:         unsafeFeatures,
