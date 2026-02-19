@@ -38,7 +38,6 @@ import (
 	"github.com/fatedier/frp/pkg/msg"
 	"github.com/fatedier/frp/pkg/policy/security"
 	httppkg "github.com/fatedier/frp/pkg/util/http"
-	"github.com/fatedier/frp/pkg/util/log"
 	netpkg "github.com/fatedier/frp/pkg/util/net"
 	"github.com/fatedier/frp/pkg/util/wait"
 	"github.com/fatedier/frp/pkg/util/xlog"
@@ -239,7 +238,7 @@ func NewService(options ServiceOptions) (*Service, error) {
 		webServer.RouteRegister(s.registerRouteHandlers)
 	}
 	if options.Common.VirtualNet.Address != "" {
-		s.vnetController = vnet.NewController(options.Common.VirtualNet)
+		s.vnetController = vnet.NewController(s.ctx, options.Common.VirtualNet)
 	}
 	return s, nil
 }
@@ -266,32 +265,36 @@ func (svr *Service) Run(ctx context.Context) error {
 		netpkg.SetDefaultDNSAddress(svr.common.DNSServer)
 	}
 
+	xl := xlog.FromContextSafe(svr.ctx)
+
 	if svr.vnetController != nil {
 		vnetController := svr.vnetController
 		if err := svr.vnetController.Init(); err != nil {
-			log.Errorf("init virtual network controller error: %v", err)
+			xl.Errorf("init virtual network controller error: %v", err)
 			return err
 		}
 		go func() {
-			log.Infof("virtual network controller start...")
+			xl := xlog.FromContextSafe(svr.ctx)
+			xl.Infof("virtual network controller start...")
 			if err := vnetController.Run(); err != nil && !errors.Is(err, net.ErrClosed) {
-				log.Warnf("virtual network controller exit with error: %v", err)
+				xl.Warnf("virtual network controller exit with error: %v", err)
 			}
 		}()
 	}
 
 	if svr.webServer != nil {
 		if svr.common.WebServer.PprofEnable {
-			log.Warnf("webServer pprof endpoints are deprecated; use metricsServer.pprofEnable instead")
+			xl.Warnf("webServer pprof endpoints are deprecated; use metricsServer.pprofEnable instead")
 		}
 		if svr.common.MetricsServer.Port == 0 {
-			log.Infof("webServer /healthz is deprecated; health probes can migrate to metricsServer.port")
+			xl.Infof("webServer /healthz is deprecated; health probes can migrate to metricsServer.port")
 		}
 		webServer := svr.webServer
 		go func() {
-			log.Infof("admin server listen on %s", webServer.Address())
+			xl := xlog.FromContextSafe(svr.ctx)
+			xl.Infof("admin server listen on %s", webServer.Address())
 			if err := webServer.Run(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				log.Warnf("admin server exit with error: %v", err)
+				xl.Warnf("admin server exit with error: %v", err)
 			}
 		}()
 	}
@@ -299,9 +302,10 @@ func (svr *Service) Run(ctx context.Context) error {
 	if svr.metricsServer != nil {
 		metricsServer := svr.metricsServer
 		go func() {
-			log.Infof("metrics server listen on %s", metricsServer.Address())
+			xl := xlog.FromContextSafe(svr.ctx)
+			xl.Infof("metrics server listen on %s", metricsServer.Address())
 			if err := metricsServer.Run(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				log.Warnf("metrics server exit with error: %v", err)
+				xl.Warnf("metrics server exit with error: %v", err)
 			}
 		}()
 	}
