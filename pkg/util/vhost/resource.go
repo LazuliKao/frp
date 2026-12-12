@@ -16,13 +16,12 @@ package vhost
 
 import (
 	"bytes"
-	"context"
 	"io"
 	"net/http"
 	"os"
 
+	"github.com/fatedier/frp/pkg/util/log"
 	"github.com/fatedier/frp/pkg/util/version"
-	"github.com/fatedier/frp/pkg/util/xlog"
 )
 
 var NotFoundPagePath = ""
@@ -51,7 +50,7 @@ Please try again later.</p>
 `
 )
 
-func getNotFoundPageContent(ctx context.Context) []byte {
+func getNotFoundPageContent() []byte {
 	var (
 		buf []byte
 		err error
@@ -59,7 +58,7 @@ func getNotFoundPageContent(ctx context.Context) []byte {
 	if NotFoundPagePath != "" {
 		buf, err = os.ReadFile(NotFoundPagePath)
 		if err != nil {
-			xlog.FromContextSafe(ctx).Warnf("read custom 404 page error: %v", err)
+			log.Warnf("read custom 404 page error: %v", err)
 			buf = []byte(NotFound)
 		}
 	} else {
@@ -68,12 +67,12 @@ func getNotFoundPageContent(ctx context.Context) []byte {
 	return buf
 }
 
-func NotFoundResponse(ctx context.Context) *http.Response {
+func NotFoundResponse() *http.Response {
 	header := make(http.Header)
 	header.Set("server", "frp/"+version.Full())
 	header.Set("Content-Type", "text/html")
 
-	content := getNotFoundPageContent(ctx)
+	content := getNotFoundPageContent()
 	res := &http.Response{
 		Status:        "Not Found",
 		StatusCode:    404,

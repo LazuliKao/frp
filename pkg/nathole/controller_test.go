@@ -15,6 +15,7 @@
 package nathole
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -76,7 +77,7 @@ func requireRejection(t *testing.T, controller *Controller, sidCh chan string, v
 	sender := newCaptureMessageSender()
 	transporter := transport.NewMessageTransporter(sender)
 
-	go controller.HandleVisitor(newVisitorMessage(t, validSignKey), transporter, visitorUser)
+	go controller.HandleVisitor(context.Background(), newVisitorMessage(t, validSignKey), transporter, visitorUser)
 
 	select {
 	case m := <-sender.messages:
@@ -104,7 +105,7 @@ func requireSession(t *testing.T, controller *Controller, sidCh chan string, vis
 	transporter := transport.NewMessageTransporter(sender)
 	visitor := newVisitorMessage(t, true)
 
-	go controller.HandleVisitor(visitor, transporter, visitorUser)
+	go controller.HandleVisitor(context.Background(), visitor, transporter, visitorUser)
 
 	var sid string
 	select {
@@ -117,7 +118,7 @@ func requireSession(t *testing.T, controller *Controller, sidCh chan string, vis
 	// Unblock HandleVisitor from waiting for the client message. The NAT
 	// analysis and the post-analysis sleep that follow do not affect the
 	// admission decision asserted above, and the test does not wait for them.
-	controller.HandleClient(&msg.NatHoleClient{
+	controller.HandleClient(context.Background(), &msg.NatHoleClient{
 		TransactionID: "client-transaction",
 		ProxyName:     visitor.ProxyName,
 		Sid:           sid,
@@ -141,7 +142,7 @@ func TestHandleVisitorPreCheckChecksAllowUsers(t *testing.T) {
 			visitor := newVisitorMessage(t, true)
 			visitor.PreCheck = true
 
-			controller.HandleVisitor(visitor, transport.NewMessageTransporter(sender), tc.visitor)
+			controller.HandleVisitor(context.Background(), visitor, transport.NewMessageTransporter(sender), tc.visitor)
 
 			resp, ok := (<-sender.messages).(*msg.NatHoleResp)
 			require.True(t, ok)

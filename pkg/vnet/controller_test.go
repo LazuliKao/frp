@@ -15,6 +15,7 @@
 package vnet
 
 import (
+	"context"
 	"net"
 	"testing"
 
@@ -27,7 +28,7 @@ import (
 // visitor cannot remove a replacement route registered under the same name.
 func TestClientRouterDeleteRouteRequiresMatchingConnection(t *testing.T) {
 	require := require.New(t)
-	controller := NewController(v1.VirtualNetConfig{})
+	controller := NewController(context.Background(), v1.VirtualNetConfig{})
 
 	_, route, err := net.ParseCIDR("10.1.0.1/32")
 	require.NoError(err)

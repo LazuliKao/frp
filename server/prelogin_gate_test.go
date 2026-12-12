@@ -189,7 +189,7 @@ func TestQUICConnectionIsClosedAfterThirdPreLoginStream(t *testing.T) {
 	listener, err := quic.ListenAddr("127.0.0.1:0", tlsCfg, &quic.Config{})
 	require.NoError(t, err)
 
-	svr := &Service{}
+	svr := &Service{ctx: context.Background()}
 	handlerDone := make(chan struct{})
 	go func() {
 		svr.HandleQUICListener(listener)
@@ -232,7 +232,7 @@ func newPreLoginTestService(t *testing.T) *Service {
 	cfg.BindPort = 0
 	cfg.Auth.Method = v1.AuthMethodToken
 	cfg.Auth.Token = preLoginTestAuth
-	svr, err := NewService(cfg)
+	svr, err := NewService(context.Background(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = svr.Close() })
 	return svr

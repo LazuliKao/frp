@@ -46,7 +46,7 @@ func TestNewServiceReleasesWebServerOnMetricsServerFailure(t *testing.T) {
 				}
 				require.NoError(t, ln.Close())
 			}
-			svr, err := NewService(ServiceOptions{
+			svr, err := NewService(context.Background(), ServiceOptions{
 				Common: cfg, ConfigSourceAggregator: source.NewAggregator(source.NewConfigSource()),
 			})
 			if svr != nil {
@@ -63,7 +63,7 @@ func TestNewServiceReleasesWebServerOnMetricsServerFailure(t *testing.T) {
 }
 
 func TestServiceMetricsServerLifecycle(t *testing.T) {
-	svr, err := NewService(ServiceOptions{
+	svr, err := NewService(context.Background(), ServiceOptions{
 		Common: &v1.ClientCommonConfig{
 			LoginFailExit: new(false), MetricsServer: v1.MetricsServerConfig{Port: getFreeTCPPort(t)},
 		},

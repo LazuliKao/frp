@@ -64,7 +64,7 @@ func newLifecycleTestService(t *testing.T, web bool) (*Service, *lifecycleListen
 	cfg.BindPort = 0
 	_, err := validation.NewConfigValidator(nil).ValidateServerConfig(cfg)
 	require.NoError(t, err)
-	svr, err := NewService(cfg)
+	svr, err := NewService(context.Background(), cfg)
 	require.NoError(t, err)
 	l := &lifecycleListener{Listener: svr.listener, accepted: make(chan struct{})}
 	svr.listener = l
@@ -105,7 +105,7 @@ func TestNewServiceDoesNotLeakWebServerOnBindFailure(t *testing.T) {
 	}
 	require.NoError(t, cfg.Complete())
 
-	svr, err := NewService(cfg)
+	svr, err := NewService(context.Background(), cfg)
 	if svr != nil {
 		defer svr.Close()
 	}
@@ -150,7 +150,7 @@ func TestNewServiceReleasesListenersOnTransportFailure(t *testing.T) {
 				cfg.KCPBindPort = kcpReservation.LocalAddr().(*net.UDPAddr).Port
 				require.NoError(t, kcpReservation.Close())
 			}
-			svr, err := NewService(cfg)
+			svr, err := NewService(context.Background(), cfg)
 			if svr != nil {
 				defer svr.Close()
 			}
@@ -176,7 +176,7 @@ func TestNewServiceReleasesTCPMuxOnBindFailure(t *testing.T) {
 		TCPMuxHTTPConnectPort: freeLifecycleTCPPort(t),
 	}
 	require.NoError(t, cfg.Complete())
-	svr, err := NewService(cfg)
+	svr, err := NewService(context.Background(), cfg)
 	if svr != nil {
 		defer svr.Close()
 	}
@@ -224,7 +224,7 @@ func TestNewServiceDoesNotLeakPortManagerWorkersOnWebServerFailure(t *testing.T)
 
 			workersBefore := countPortManagerWorkers(t)
 			for range 5 {
-				svr, err := NewService(cfg)
+				svr, err := NewService(context.Background(), cfg)
 				if svr != nil {
 					defer svr.Close()
 				}
@@ -300,7 +300,7 @@ func TestNewServiceReleasesListenersOnWebServerFailure(t *testing.T) {
 				require.NoError(t, conn.Close())
 			}
 
-			svr, err := NewService(cfg)
+			svr, err := NewService(context.Background(), cfg)
 			if svr != nil {
 				defer svr.Close()
 			}

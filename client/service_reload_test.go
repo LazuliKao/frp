@@ -50,7 +50,7 @@ func init() {
 
 func newReloadTestService(t *testing.T, beforeLogin func()) *Service {
 	t.Helper()
-	svr, err := NewService(ServiceOptions{
+	svr, err := NewService(context.Background(), ServiceOptions{
 		Common: &v1.ClientCommonConfig{
 			Transport: v1.ClientTransportConfig{HeartbeatInterval: -1, HeartbeatTimeout: -1},
 		},

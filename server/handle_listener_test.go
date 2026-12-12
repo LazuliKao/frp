@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"io"
 	"net"
 	"testing"
@@ -34,7 +35,7 @@ func TestHandleListenerSilentConnDoesNotBlockAccept(t *testing.T) {
 	require.NoError(t, cfg.Complete())
 	cfg.BindPort = 0
 	cfg.Transport.TLS.Force = true
-	svr, err := NewService(cfg)
+	svr, err := NewService(context.Background(), cfg)
 	require.NoError(t, err)
 	defer svr.Close()
 

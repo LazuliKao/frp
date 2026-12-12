@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -141,7 +142,7 @@ virtualNet.address = "100.86.0.5/24"
 				configSource:   configSource,
 			}
 			if tc.startupVirtualNetAddr != "" {
-				svr.vnetController = vnet.NewController(current.VirtualNet)
+				svr.vnetController = vnet.NewController(context.Background(), current.VirtualNet)
 			}
 
 			err := (&serviceConfigManager{svr: svr}).ReloadFromFile(true)

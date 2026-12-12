@@ -39,7 +39,6 @@ import (
 	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/fatedier/frp/pkg/config/v1/validation"
 	modelmetrics "github.com/fatedier/frp/pkg/metrics"
-	mem "github.com/fatedier/frp/pkg/metrics/mem"
 	"github.com/fatedier/frp/pkg/msg"
 	"github.com/fatedier/frp/pkg/nathole"
 	plugin "github.com/fatedier/frp/pkg/plugin/server"
@@ -194,7 +193,7 @@ func NewService(ctx context.Context, cfg *v1.ServerConfig) (*Service, error) {
 			return nil, fmt.Errorf("create server listener error, %v", err)
 		}
 
-		svr.rc.TCPMuxHTTPConnectMuxer, err = tcpmux.NewHTTPConnectTCPMuxer(svr.ctx, l, cfg.TCPMuxPassthrough, vhostReadWriteTimeout)
+		svr.rc.TCPMuxHTTPConnectMuxer, err = tcpmux.NewHTTPConnectTCPMuxer(l, cfg.TCPMuxPassthrough, vhostReadWriteTimeout)
 		if err != nil {
 			_ = l.Close()
 			return nil, fmt.Errorf("create vhost tcpMuxer error, %v", err)
@@ -338,7 +337,7 @@ func NewService(ctx context.Context, cfg *v1.ServerConfig) (*Service, error) {
 			xlog.FromContextSafe(svr.ctx).Infof("https service listen on %s", address)
 		}
 
-		svr.rc.VhostHTTPSMuxer, err = vhost.NewHTTPSMuxer(svr.ctx, l, vhostReadWriteTimeout)
+		svr.rc.VhostHTTPSMuxer, err = vhost.NewHTTPSMuxer(l, vhostReadWriteTimeout)
 		if err != nil {
 			_ = l.Close()
 			return nil, fmt.Errorf("create vhost httpsMuxer error, %v", err)
@@ -477,8 +476,6 @@ func (svr *Service) Run(ctx context.Context) {
 	if svr.sshTunnelGateway != nil {
 		go svr.sshTunnelGateway.Run()
 	}
-
-	mem.RunCleanupTask(svr.ctx)
 
 	svr.HandleListener(svr.listener, false)
 

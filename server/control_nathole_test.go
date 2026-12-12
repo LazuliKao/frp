@@ -15,6 +15,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -51,6 +52,7 @@ func TestHandleNatHoleVisitorUsesLoginUserOnBothPaths(t *testing.T) {
 				NatHoleController: natHoleController,
 			},
 		},
+		ctx:            context.Background(),
 		msgTransporter: transport.NewMessageTransporter(sender),
 	}
 

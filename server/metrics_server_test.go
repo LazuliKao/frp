@@ -36,7 +36,7 @@ func TestServiceMetricsServerWithoutWebServer(t *testing.T) {
 	}
 	require.NoError(t, cfg.Complete())
 	cfg.BindPort = 0
-	svr, err := NewService(cfg)
+	svr, err := NewService(context.Background(), cfg)
 	require.NoError(t, err)
 	require.Nil(t, svr.webServer)
 	address := svr.metricsServer.Address()
@@ -89,7 +89,7 @@ func TestNewServiceReleasesResourcesOnMetricsServerFailure(t *testing.T) {
 			}
 			workersBefore := countPortManagerWorkers(t)
 			for range 5 {
-				svr, err := NewService(cfg)
+				svr, err := NewService(context.Background(), cfg)
 				if svr != nil {
 					_ = svr.Close()
 				}

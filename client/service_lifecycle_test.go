@@ -18,7 +18,7 @@ import (
 
 func newLifecycleTestService(t *testing.T, creator func(context.Context, *v1.ClientCommonConfig) Connector) (*Service, string) {
 	t.Helper()
-	svr, err := NewService(ServiceOptions{
+	svr, err := NewService(context.Background(), ServiceOptions{
 		Common: &v1.ClientCommonConfig{
 			LoginFailExit: new(false),
 			WebServer:     v1.WebServerConfig{Addr: "127.0.0.1", Port: getFreeTCPPort(t)},
