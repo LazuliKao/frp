@@ -172,6 +172,20 @@ func setClientOffline(info *ClientInfo, now time.Time) {
 	info.DisconnectedAt = now
 }
 
+// OnlineCount returns the number of clients currently marked online.
+func (cr *ClientRegistry) OnlineCount() int {
+	cr.mu.RLock()
+	defer cr.mu.RUnlock()
+
+	count := 0
+	for _, info := range cr.clients {
+		if info.Online {
+			count++
+		}
+	}
+	return count
+}
+
 // List returns a snapshot of all known clients.
 func (cr *ClientRegistry) List() []ClientInfo {
 	cr.mu.RLock()

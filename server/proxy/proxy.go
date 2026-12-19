@@ -603,6 +603,13 @@ func (pm *Manager) Del(name string) {
 	delete(pm.pxys, name)
 }
 
+// Count returns the number of currently registered proxies.
+func (pm *Manager) Count() int {
+	pm.mu.RLock()
+	defer pm.mu.RUnlock()
+	return len(pm.pxys)
+}
+
 func (pm *Manager) GetByName(name string) (pxy Proxy, ok bool) {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
