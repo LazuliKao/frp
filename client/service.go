@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -93,6 +94,10 @@ type ServiceOptions struct {
 	//
 	// If it is not set, the default frpc implementation will be used.
 	HandleWorkConnCb func(*v1.ProxyBaseConfig, net.Conn, *msg.StartWorkConn) bool
+
+	// AssetsFS provides embedded dashboard assets for this client instance
+	// without modifying the process-wide assets registry.
+	AssetsFS fs.FS
 }
 
 // setServiceOptionsDefault sets the default values for ServiceOptions.
@@ -193,7 +198,7 @@ func NewService(ctx context.Context, options ServiceOptions) (*Service, error) {
 	// listener if the metrics server cannot be created.
 	var webServer *httppkg.Server
 	if options.Common.WebServer.Port > 0 {
-		ws, err := httppkg.NewServer(options.Common.WebServer)
+		ws, err := httppkg.NewServerWithAssets(options.Common.WebServer, options.AssetsFS)
 		if err != nil {
 			return nil, err
 		}

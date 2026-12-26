@@ -1,0 +1,83 @@
+name: Build Dashboard Assets
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "dashboard-*"
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Store-mode dashboard ZIP archives
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build FRPS and FRPC dashboards
+        working-directory: web
+        run: |
+          npm run build --workspace frps
+          npm run build --workspace frpc
+
+      - name: Package Store-mode ZIP archives
+        run: |
+          mkdir -p dist-assets
+          python3 - <<'PY'
+          import hashlib
+          import pathlib
+          import zipfile
+
+          for role in ("frps", "frpc"):
+              src = pathlib.Path("web") / role / "dist"
+              out = pathlib.Path("dist-assets") / f"{role}-dashboard.zip"
+              if not (src / "index.html").is_file():
+                  raise SystemExit(f"missing {src / 'index.html'}")
+              if not (src / "favicon.ico").is_file():
+                  raise SystemExit(f"missing {src / 'favicon.ico'}")
+              with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_STORED) as zf:
+                  for path in sorted(src.rglob("*")):
+                      if not path.is_file():
+                          continue
+                      rel = path.relative_to(src).as_posix()
+                      info = zipfile.ZipInfo(rel, date_time=(2026, 1, 1, 0, 0, 0))
+                      info.compress_type = zipfile.ZIP_STORED
+                      info.external_attr = 0o644 << 16
+                      zf.writestr(info, path.read_bytes())
+              with zipfile.ZipFile(out, "r") as zf:
+                  for info in zf.infolist():
+                      if info.compress_type != zipfile.ZIP_STORED:
+                          raise SystemExit(f"non-stored entry {info.filename} in {out}")
+              sha = hashlib.sha256(out.read_bytes()).hexdigest()
+              print(f"{out}: {out.stat().st_size} bytes, sha256={sha}")
+              (out.with_suffix(".zip.sha256")).write_text(f"{sha}  {out.name}\n")
+          PY
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-assets
+          path: dist-assets/*
+          if-no-files-found: error
+
+      - name: Attach assets to tag release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist-assets/*
+          token: ${{ secrets.GITHUB_TOKEN }}

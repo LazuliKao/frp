@@ -15,13 +15,16 @@
 package http
 
 import (
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fatedier/frp/assets"
 	v1 "github.com/fatedier/frp/pkg/config/v1"
 )
 
@@ -52,4 +55,54 @@ func TestNewServerDoesNotLeakListenerOnTLSFailure(t *testing.T) {
 	ln, err = net.Listen("tcp", address)
 	require.NoError(t, err, "web server port was not released")
 	require.NoError(t, ln.Close())
+}
+
+func TestNewServerWithAssetsIsolatesInstances(t *testing.T) {
+	origGlobal := assets.FileSystem
+	t.Cleanup(func() {
+		assets.FileSystem = origGlobal
+	})
+
+	diskDir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(diskDir, "index.html"), []byte("disk-assets"), 0o600))
+
+	serverA, err := NewServerWithAssets(v1.WebServerConfig{Addr: "127.0.0.1", Port: 0}, fstest.MapFS{
+		"index.html": {Data: []byte("frps-assets")},
+	})
+	require.NoError(t, err)
+	defer serverA.Close()
+
+	serverB, err := NewServerWithAssets(v1.WebServerConfig{Addr: "127.0.0.1", Port: 0}, fstest.MapFS{
+		"index.html": {Data: []byte("frpc-assets")},
+	})
+	require.NoError(t, err)
+	defer serverB.Close()
+
+	serverDisk, err := NewServerWithAssets(v1.WebServerConfig{
+		Addr:      "127.0.0.1",
+		Port:      0,
+		AssetsDir: diskDir,
+	}, fstest.MapFS{
+		"index.html": {Data: []byte("should-be-overridden")},
+	})
+	require.NoError(t, err)
+	defer serverDisk.Close()
+
+	readIndex := func(s *Server) string {
+		var got string
+		s.RouteRegister(func(helper *RouterRegisterHelper) {
+			f, openErr := helper.AssetsFS.Open("index.html")
+			require.NoError(t, openErr)
+			defer f.Close()
+			data, readErr := io.ReadAll(f)
+			require.NoError(t, readErr)
+			got = string(data)
+		})
+		return got
+	}
+
+	require.Equal(t, "frps-assets", readIndex(serverA))
+	require.Equal(t, "frpc-assets", readIndex(serverB))
+	require.Equal(t, "disk-assets", readIndex(serverDisk))
+	require.Equal(t, origGlobal, assets.FileSystem)
 }

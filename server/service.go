@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -147,7 +148,18 @@ type Service struct {
 	closeOnce   sync.Once
 }
 
+// ServiceOptions configures optional server service integrations.
+type ServiceOptions struct {
+	// AssetsFS provides embedded dashboard assets for this server instance
+	// without modifying the process-wide assets registry.
+	AssetsFS fs.FS
+}
+
 func NewService(ctx context.Context, cfg *v1.ServerConfig) (*Service, error) {
+	return NewServiceWithOptions(ctx, cfg, ServiceOptions{})
+}
+
+func NewServiceWithOptions(ctx context.Context, cfg *v1.ServerConfig, options ServiceOptions) (*Service, error) {
 	tlsConfig, err := transport.NewServerTLSConfig(
 		cfg.Transport.TLS.CertFile,
 		cfg.Transport.TLS.KeyFile,
@@ -361,9 +373,9 @@ func NewService(ctx context.Context, cfg *v1.ServerConfig) (*Service, error) {
 	svr.rc.NatHoleController = nc
 
 	// The deferred svr.Close() releases service-owned resources on every initialization error.
-	// Create the HTTP servers last so earlier failures avoid the global state change in assets.Load.
+	// Create the HTTP servers last so earlier failures avoid the legacy global assets fallback.
 	if cfg.WebServer.Port > 0 {
-		ws, err := httppkg.NewServer(cfg.WebServer)
+		ws, err := httppkg.NewServerWithAssets(cfg.WebServer, options.AssetsFS)
 		if err != nil {
 			return nil, err
 		}

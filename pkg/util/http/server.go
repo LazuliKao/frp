@@ -16,6 +16,7 @@ package http
 
 import (
 	"crypto/tls"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/pprof"
@@ -35,9 +36,10 @@ var (
 )
 
 type Server struct {
-	addr   string
-	ln     net.Listener
-	tlsCfg *tls.Config
+	addr     string
+	ln       net.Listener
+	tlsCfg   *tls.Config
+	assetsFS http.FileSystem
 
 	router *mux.Router
 	hs     *http.Server
@@ -46,12 +48,29 @@ type Server struct {
 }
 
 func NewServer(cfg v1.WebServerConfig) (*Server, error) {
-	assets.Load(cfg.AssetsDir)
+	return NewServerWithAssets(cfg, nil)
+}
+
+// NewServerWithAssets creates a web server using per-instance static assets.
+// cfg.AssetsDir always takes precedence over defaultAssets; when both are
+// unset, it falls back to the legacy process-wide assets registry.
+func NewServerWithAssets(cfg v1.WebServerConfig, defaultAssets fs.FS) (*Server, error) {
+	var assetsFS http.FileSystem
+	switch {
+	case cfg.AssetsDir != "":
+		assetsFS = http.Dir(cfg.AssetsDir)
+	case defaultAssets != nil:
+		assetsFS = http.FS(defaultAssets)
+	default:
+		assets.Load("")
+		assetsFS = assets.FileSystem
+	}
 
 	s, err := newServer(cfg.Addr, cfg.Port, cfg.User, cfg.Password, cfg.TLS)
 	if err != nil {
 		return nil, err
 	}
+	s.assetsFS = assetsFS
 	if cfg.PprofEnable {
 		s.registerPprofHandlers()
 	}
@@ -125,7 +144,7 @@ type RouterRegisterHelper struct {
 func (s *Server) RouteRegister(register func(helper *RouterRegisterHelper)) {
 	register(&RouterRegisterHelper{
 		Router:         s.router,
-		AssetsFS:       assets.FileSystem,
+		AssetsFS:       s.assetsFS,
 		AuthMiddleware: s.authMiddleware,
 	})
 }
