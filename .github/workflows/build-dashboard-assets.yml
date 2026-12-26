@@ -3,16 +3,22 @@ name: Build Dashboard Assets
 on:
   workflow_dispatch:
   push:
-    tags:
-      - "dashboard-*"
-      - "v*"
+    branches:
+      - "embed_*"
+    paths:
+      - "web/**"
+      - ".github/workflows/build-dashboard-assets.yml"
 
 permissions:
   contents: write
 
+concurrency:
+  group: build-dashboard-assets-${{ github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   build:
-    name: Build Store-mode dashboard ZIP archives
+    name: Build and publish Store-mode dashboard ZIP archives
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -75,9 +81,34 @@ jobs:
           path: dist-assets/*
           if-no-files-found: error
 
-      - name: Attach assets to tag release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v3
-        with:
-          files: dist-assets/*
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create/update tag and release with overwritten assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          TAG="${BRANCH_NAME//\//-}"
+          if [ -z "$TAG" ]; then
+            echo "Derived tag name is empty" >&2
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -fa "$TAG" -m "Dashboard assets for ${BRANCH_NAME} (${COMMIT_SHA})"
+          git push origin "refs/tags/${TAG}" --force
+
+          NOTES="$(printf 'Prebuilt Store-mode dashboard assets for branch `%s`.\n\n- Commit: `%s`\n- Checksums:\n```\n%s\n```' \
+            "$BRANCH_NAME" \
+            "$COMMIT_SHA" \
+            "$(cat dist-assets/*.sha256)")"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-assets/* --clobber
+            gh release edit "$TAG" --title "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" dist-assets/* \
+              --title "$TAG" \
+              --notes "$NOTES" \
+              --verify-tag
+          fi
