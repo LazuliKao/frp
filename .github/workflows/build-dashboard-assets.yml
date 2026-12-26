@@ -87,9 +87,13 @@ jobs:
           BRANCH_NAME: ${{ github.ref_name }}
           COMMIT_SHA: ${{ github.sha }}
         run: |
-          TAG="${BRANCH_NAME//\//-}"
-          if [ -z "$TAG" ]; then
-            echo "Derived tag name is empty" >&2
+          if [[ "$BRANCH_NAME" == embed_v* ]]; then
+            TAG="${BRANCH_NAME#embed_}-embed"
+          else
+            TAG="dashboard-${BRANCH_NAME//\//-}"
+          fi
+          if [ -z "$BRANCH_NAME" ]; then
+            echo "Derived branch name is empty" >&2
             exit 1
           fi
 
